@@ -1,0 +1,89 @@
+namespace stats
+
+// Sample variance. -1 means insufficient observations, -2 means unsupported
+// numeric range or nonfinite input. The caller supplies a contiguous slice.
+priv fn finish(ss: f64, n: u64) -> f64 {
+    if !(ss >= 0.0 && ss < std.f64.INFINITY) { return -2.0 }
+    ss / (n - 1).to_f64()
+}
+
+// Center before squaring. Recover the error in the rounded center by
+// subtracting the squared residual sum divided by the observation count.
+priv fn centered(x: [f64], center: f64) -> f64 {
+    let sum = 0.0
+    let sq = 0.0
+    for v in x {
+        let d = v - center
+        sum += d
+        sq += d*d
+    }
+    finish(sq - sum / x.len().to_f64() * sum, x.len())
+}
+
+pub fn variance_two_pass(x: [f64]) -> f64 {
+    if x.len() < 2 { return -1.0 }
+    let base = x[0]
+    let sum = 0.0
+    for v in x { sum += v - base }
+    centered(x, base + sum / x.len().to_f64())
+}
+
+pub fn variance_fast(x: [f64]) -> f64 {
+    let n = x.len()
+    if n < 2 { return -1.0 }
+    // A three-point median keeps an isolated extreme off the anchor.
+    // Independent accumulators shorten the serial dependency chain.
+    let first = x[0]
+    let middle = x[n/2]
+    let last = x[n-1]
+    let lo = if first < last { first } else { last }
+    let hi = if first > last { first } else { last }
+    let base = if middle < lo { lo } else if middle > hi { hi } else { middle }
+    let s0 = 0.0
+    let s1 = 0.0
+    let s2 = 0.0
+    let s3 = 0.0
+    let q0 = 0.0
+    let q1 = 0.0
+    let q2 = 0.0
+    let q3 = 0.0
+    let end = n - n % 4
+    let i: u64 = 0
+    while i < end {
+        let a = x[i] - base
+        let b = x[i+1] - base
+        let c = x[i+2] - base
+        let d = x[i+3] - base
+        s0 += a
+        s1 += b
+        s2 += c
+        s3 += d
+        q0 += a*a
+        q1 += b*b
+        q2 += c*c
+        q3 += d*d
+        i += 4
+    }
+    let sum = (s0+s2) + (s1+s3)
+    let sq = (q0+q2) + (q1+q3)
+    for j in end..n {
+        let d = x[j] - base
+        sum += d
+        sq += d*d
+    }
+    let delta = sum / n.to_f64()
+    let ss = sq - delta * sum
+    // Recenter if the shift was a poor choice, e.g. several outliers.
+    if ss < sq * 0.0625 { return centered(x, base + delta) }
+    finish(ss, n)
+}
+
+test "constant, offset and tail" {
+    assert variance_fast([0.01,0.01,0.01]) == 0.0
+    assert variance_fast([1000000000001.0,1000000000002.0,1000000000003.0]) == 1.0
+    assert variance_fast([1.0,2.0,3.0,4.0,5.0]) == 2.5
+}
+test "insufficient and unsupported" {
+    assert variance_fast([]) == -1.0
+    assert variance_fast([1.0,std.f64.INFINITY]) == -2.0
+}

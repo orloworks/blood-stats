@@ -1,0 +1,79 @@
+namespace stats
+
+// Neumaier compensation keeps small addends when partial sums change sign.
+@derive(Copy)
+priv struct Sum { high: f64, low: f64 }
+
+@inline
+priv fn Sum.add(mut acc: Sum, v: f64) {
+    let t = acc.high + v
+    if std.f64.abs(acc.high) >= std.f64.abs(v) {
+        acc.low += (acc.high - t) + v
+    } else {
+        acc.low += (v - t) + acc.high
+    }
+    acc.high = t
+}
+
+priv fn total(x: [f64]) -> f64 {
+    let s = Sum { high: 0.0, low: 0.0 }
+    for v in x { s.add(v) }
+    s.high + s.low
+}
+
+/// Sum, mean, minimum, maximum, sample variance and sample standard deviation.
+pub fn describe(x: [f64], mut out: [f64]) -> i32 {
+    if x.len() < 2 || out.len() < 6 { return -1 }
+    let s = Sum { high: 0.0, low: 0.0 }
+    let lo = x[0]
+    let hi = x[0]
+    for v in x {
+        s.add(v)
+        if v < lo { lo = v }
+        if v > hi { hi = v }
+    }
+    let sum = s.high + s.low
+    if !std.f64.is_finite(sum) { return -2 }
+    let mean = sum / x.len().to_f64()
+    let variance = centered(x,mean)
+    if variance < 0.0 { return -2 }
+    out[0] = sum
+    out[1] = mean
+    out[2] = lo
+    out[3] = hi
+    out[4] = variance
+    out[5] = std.f64.sqrt(variance)
+    1
+}
+
+/// Sample covariance and Pearson correlation. A constant input is undefined.
+pub fn pair(x: [f64], y: [f64], mut out: [f64]) -> i32 {
+    let n = x.len()
+    if n < 2 || y.len() != n || out.len() < 2 { return -1 }
+    let a = total(x) / n.to_f64()
+    let b = total(y) / n.to_f64()
+    let xx = 0.0
+    let yy = 0.0
+    let xy = 0.0
+    let sx = 0.0
+    let sy = 0.0
+    for i in 0..n {
+        let dx = x[i]-a
+        let dy = y[i]-b
+        sx += dx
+        sy += dy
+        xx += dx*dx
+        yy += dy*dy
+        xy += dx*dy
+    }
+    xx -= sx / n.to_f64() * sx
+    yy -= sy / n.to_f64() * sy
+    xy -= sx / n.to_f64() * sy
+    if !std.f64.is_finite(xx) || !std.f64.is_finite(yy) || !std.f64.is_finite(xy) { return -2 }
+    if xx <= 0.0 || yy <= 0.0 { return -3 }
+    let r = xy / std.f64.sqrt(xx) / std.f64.sqrt(yy)
+    if !std.f64.is_finite(r) || std.f64.abs(r) > 1.0000000001 { return -2 }
+    out[0] = xy / (n-1).to_f64()
+    out[1] = if r > 1.0 { 1.0 } else if r < -1.0 { -1.0 } else { r }
+    1
+}

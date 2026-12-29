@@ -1,0 +1,3 @@
+The reduction and rank-selection work builds on the NanuQuant Blood experiments,
+including library/selection.blood from orloworks/nanuquant-blood at
+70586b5467a0f0887749b3395a48aaf207bc7918. See licenses/ for original notices.

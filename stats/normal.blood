@@ -1,0 +1,36 @@
+namespace stats
+
+/// Standard normal lower-tail probability.
+pub fn normal_cdf(z: f64) -> f64 {
+    0.5 * std.f64.erfc(-z * 0.7071067811865475244)
+}
+
+// Solve for a positive magnitude using a lower-tail argument. Halley's
+// correction uses the density and its derivative. Near the center erf
+// avoids subtracting two nearly equal tail probabilities.
+priv fn inverse(p: f64) -> f64 {
+    if p == 0.5 { return 0.0 }
+    let q = if p < 0.5 { p } else { 1.0-p }
+    let t = std.f64.sqrt(-2.0 * std.f64.ln(q))
+    let z = t - (std.f64.ln(t) + 0.9189385332046727) / t
+    for _ in 0..5 {
+        let error = if q > 0.25 {
+            (0.5-q) - 0.5*std.f64.erf(z * 0.7071067811865475244)
+        } else { normal_cdf(-z) - q }
+        let u = error / (0.3989422804014327 * std.f64.exp(-0.5*z*z))
+        let step = u / (1.0 - 0.5*z*u)
+        z += step
+        if std.f64.abs(step) < 1e-16 { break }
+    }
+    if p < 0.5 { -z } else { z }
+}
+
+/// Evaluate a batch of standard normal quantiles for 1e-300 <= p < 1.
+pub fn normal_ppf(p: [f64], mut out: [f64]) -> i32 {
+    if out.len() != p.len() { return -1 }
+    for i in 0..p.len() {
+        if !(p[i] >= 1e-300 && p[i] < 1.0) { return -3 }
+        out[i] = inverse(p[i])
+    }
+    1
+}

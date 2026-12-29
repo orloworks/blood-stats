@@ -1,0 +1,154 @@
+namespace stats
+
+// Private selection primitive on finite scratch. Return the target value and
+// partition so every lower index is <= it and every higher index is >= it.
+priv fn rank(mut a: [f64], first: u64, k: u64) -> f64 {
+    let left = first
+    let right = a.len()
+    let remaining = 8 * (right - left)
+    while right - left > 1 {
+        let width = right - left
+        if remaining < width {
+            a.sort_unstable()
+            return a[k]
+        }
+        remaining -= width
+        // Bias the pivot toward the requested tail of the active interval.
+        let u = a[left + width/4]
+        let v = a[left + width/2]
+        let w = a[right - 1 - width/4]
+        let small = if u < v { u } else { v }
+        let large = if u < v { v } else { u }
+        let pivot = if k-left < width/5 {
+            if small < w { small } else { w }
+        } else if right-1-k < width/5 {
+            if large > w { large } else { w }
+        } else if w < small { small } else if w > large { large } else { w }
+        let i = left
+        let j = right
+        while i < j {
+            while i < j && a[i] < pivot { i += 1 }
+            while i < j && a[j-1] > pivot { j -= 1 }
+            if i < j {
+                j -= 1
+                let t = a[i]
+                a[i] = a[j]
+                a[j] = t
+                i += 1
+            }
+        }
+        if k < j { right = j }
+        else if k >= i { left = i }
+        else { return a[k] }
+    }
+    a[k]
+}
+
+priv fn interpolate(a: f64, b: f64, position: f64) -> f64 {
+    let f = position - std.f64.floor(position)
+    if a < 0.0 && b > 0.0 { return a * (1.0-f) + b*f }
+    a + f * (b-a)
+}
+
+// Caller supplies exactly n disjoint doubles of scratch. On success the
+// first two values are the linearly interpolated p05 and p95.
+priv fn tails(x: [f64], mut work: [f64], select: bool) -> i32 {
+    let n = x.len()
+    if n < 2 || n != work.len() { return -1 }
+    let lo = (n-1).to_f64()*0.05
+    let hi = (n-1).to_f64()*0.95
+    let l = std.f64.floor(lo).to_u64()
+    let h = std.f64.floor(hi).to_u64()
+    // A five-point screen only proposes a direction. Confirm every
+    // element before bypassing the partition and scratch copy.
+    if select && n >= 16 {
+        let a = x[0]
+        let b = x[n/4]
+        let c = x[n/2]
+        let d = x[n-1-n/4]
+        let e = x[n-1]
+        let up = a <= b && b <= c && c <= d && d <= e
+        let down = a >= b && b >= c && c >= d && d >= e
+        if (up || down) && std.f64.abs(a) < std.f64.INFINITY && std.f64.abs(e) < std.f64.INFINITY {
+            let ordered = true
+            if up {
+                for i in 1..n {
+                    if !(x[i-1] <= x[i]) { ordered = false; break }
+                }
+                if ordered {
+                    work[0] = interpolate(x[l],x[l+1],lo)
+                    work[1] = interpolate(x[h],x[h+1],hi)
+                    return 1
+                }
+            } else {
+                for i in 1..n {
+                    if !(x[i-1] >= x[i]) { ordered = false; break }
+                }
+                if ordered {
+                    work[0] = interpolate(x[n-1-l],x[n-2-l],lo)
+                    work[1] = interpolate(x[n-1-h],x[n-2-h],hi)
+                    return 1
+                }
+            }
+        }
+    }
+    for i in 0..n {
+        if !(std.f64.abs(x[i]) < std.f64.INFINITY) { return -2 }
+        work[i] = x[i]
+    }
+    if !select || n < 16 {
+        work.sort_unstable()
+        let a = interpolate(work[l],work[l+1],lo)
+        let b = interpolate(work[h],work[h+1],hi)
+        work[0] = a
+        work[1] = b
+        return 1
+    }
+    let upper = rank(mut work,0,l+1)
+    let lower = work[0]
+    for i in 1..l+1 { if lower < work[i] { lower = work[i] } }
+    let left = rank(mut work,l+2,h)
+    let right = work[h+1]
+    for i in h+2..n { if right > work[i] { right = work[i] } }
+    work[0] = interpolate(lower,upper,lo)
+    work[1] = interpolate(left,right,hi)
+    1
+}
+
+pub fn tails_select(x: [f64], mut work: [f64]) -> i32 { tails(x,mut work,true) }
+
+pub fn tails_sort(x: [f64], mut work: [f64]) -> i32 { tails(x,mut work,false) }
+
+test "reject mismatched scratch" {
+    let work: [f64; 2] = [0.0; 2]
+    assert tails_select([0.0,1.0,2.0],mut work) == -1
+}
+
+/// Linearly interpolated quantile with rank (n-1)*p, returned in work[0].
+pub fn quantile(x: [f64], p: f64, mut work: [f64]) -> i32 {
+    let n = x.len()
+    if n == 0 || work.len() != n { return -1 }
+    if !(p >= 0.0 && p <= 1.0) { return -3 }
+    for i in 0..n {
+        if !std.f64.is_finite(x[i]) { return -2 }
+        work[i] = x[i]
+    }
+    let pos = (n-1).to_f64()*p
+    let k = std.f64.floor(pos).to_u64()
+    let result = 0.0
+    if pos == k.to_f64() {
+        result = rank(mut work,0,k)
+    } else if k < n/2 {
+        let b = rank(mut work,0,k+1)
+        let a = work[0]
+        for i in 1..k+1 { if work[i] > a { a = work[i] } }
+        result = interpolate(a,b,pos)
+    } else {
+        let a = rank(mut work,0,k)
+        let b = work[k+1]
+        for i in k+2..n { if work[i] < b { b = work[i] } }
+        result = interpolate(a,b,pos)
+    }
+    work[0] = result
+    1
+}

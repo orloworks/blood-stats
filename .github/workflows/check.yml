@@ -1,0 +1,38 @@
+name: Check
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        blood: ['0.0.25', '0.0.26']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install LLVM and reference libraries
+        run: |
+          if ! test -x /usr/lib/llvm-19/bin/wasm-ld || ! test -x /usr/lib/llvm-19/bin/clang; then
+            sudo apt-get update
+            sudo apt-get install -y clang-19 lld-19
+          fi
+          echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
+          python -m pip install -r requirements.txt
+      - name: Compile and exercise both bindings
+        env:
+          VERSION: ${{ matrix.blood }}
+        run: |
+          BLOOD="$(scripts/compiler.sh "$VERSION")"
+          export BLOOD
+          scripts/build.sh
+          python tests/check.py

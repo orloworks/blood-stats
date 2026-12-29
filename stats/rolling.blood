@@ -1,0 +1,52 @@
+namespace stats
+
+// Mean of the differences from an anchor and sum of squared deviations.
+// Anchoring small deviations avoids rounding every update at the scale
+// of a large offset. No subtraction of outgoing observations is needed.
+@derive(Copy)
+priv struct Moments { anchor: f64, mean: f64, m2: f64 }
+
+@inline
+priv fn Moments.push(mut s: Moments, v: f64, count: u64) {
+    let shifted = v - s.anchor
+    let delta = shifted - s.mean
+    s.mean += delta / count.to_f64()
+    s.m2 += delta * (shifted-s.mean)
+}
+
+/// Interleaved (mean, sample variance) for every complete trailing window.
+/// Each input contributes to at most one suffix pass and one prefix pass.
+pub fn rolling(x: [f64], width: u64, mut out: [f64]) -> i32 {
+    let n = x.len()
+    if width < 2 || width > n { return -1 }
+    let count = n-width+1
+    if out.len() != count*2 { return -1 }
+    let start: u64 = 0
+    while start < count {
+        let edge = start + width
+        let suffix = Moments { anchor: x[edge-1], mean: 0.0, m2: 0.0 }
+        for j in 0..width {
+            let i = edge-1-j
+            suffix.push(x[i], j+1)
+            if i < count {
+                out[2*i] = suffix.mean
+                out[2*i+1] = suffix.m2
+            }
+        }
+        let prefix = Moments { anchor: if edge < n { x[edge] } else { x[edge-1] }, mean: 0.0, m2: 0.0 }
+        let limit = if count-start < width { count-start } else { width }
+        for j in 0..limit {
+            if j > 0 { prefix.push(x[edge+j-1],j) }
+            let k = 2*(start+j)
+            let d = (prefix.anchor - suffix.anchor) + (prefix.mean-out[k])
+            let fraction = j.to_f64()/width.to_f64()
+            let mean = suffix.anchor + (out[k]+fraction*d)
+            let m2 = out[k+1] + prefix.m2 + (fraction*d)*d*(width-j).to_f64()
+            if !std.f64.is_finite(mean) || !std.f64.is_finite(m2) || m2 < 0.0 { return -2 }
+            out[k] = mean
+            out[k+1] = m2/(width-1).to_f64()
+        }
+        start = edge
+    }
+    1
+}

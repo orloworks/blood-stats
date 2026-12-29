@@ -1,0 +1,6 @@
+Package {
+    name: "bridge"
+    caps: []
+    deps: [Dep { name: "stats", caps: [] }]
+    ffi: Ffi { symbols: ["variance_fast", "variance_two_pass", "tails_sort", "tails_select", "bs_*"] }
+}

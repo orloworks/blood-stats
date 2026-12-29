@@ -1,0 +1,36 @@
+namespace bridge
+
+@export("bs_abi_version")
+pub fn abi_version() -> i32 { 1 }
+
+@export("variance_two_pass")
+pub fn variance_two_pass(x: [f64]) -> f64 { stats.variance_two_pass(x) }
+
+@export("variance_fast")
+pub fn variance_fast(x: [f64]) -> f64 { stats.variance_fast(x) }
+
+@export("tails_select")
+pub fn tails_select(x: [f64], mut out: [f64]) -> i32 { stats.tails_select(x,mut out) }
+
+@export("tails_sort")
+pub fn tails_sort(x: [f64], mut out: [f64]) -> i32 { stats.tails_sort(x,mut out) }
+
+@export("bs_describe")
+pub fn describe(x: [f64], mut out: [f64]) -> i32 { stats.describe(x,mut out) }
+
+@export("bs_pair")
+pub fn pair(x: [f64], y: [f64], mut out: [f64]) -> i32 { stats.pair(x,y,mut out) }
+
+@export("bs_quantile")
+pub fn quantile(x: [f64], p: f64, mut out: [f64]) -> i32 { stats.quantile(x,p,mut out) }
+
+@export("bs_normal_cdf")
+pub fn normal_cdf(z: f64) -> f64 { stats.normal_cdf(z) }
+
+@export("bs_normal_ppf")
+pub fn normal_ppf(p: [f64], mut out: [f64]) -> i32 { stats.normal_ppf(p,mut out) }
+
+@export("bs_rolling")
+pub fn rolling(x: [f64], width: u32, mut out: [f64]) -> i32 {
+    stats.rolling(x,width.to_u64(),mut out)
+}
