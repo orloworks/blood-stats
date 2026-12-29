@@ -1,5 +1,7 @@
 # Blood Stats
 
+[![Check](https://github.com/orloworks/blood-stats/actions/workflows/check.yml/badge.svg)](https://github.com/orloworks/blood-stats/actions/workflows/check.yml)
+
 Descriptive statistics, rolling windows and normal probabilities for contiguous
 binary64 data. The [Blood package](stats) needs no system capabilities, foreign
 functions or third-party libraries. A separate [bridge](bridge) exports the
@@ -11,10 +13,14 @@ data. No financial decision should depend on an unverified pre-alpha build.
 
 ## Use from Blood
 
-Run `blood pkg add github:orloworks/blood-stats@COMMIT --path=stats --name=stats`
-in the consuming package, replacing COMMIT with a full commit hash. The
-compiler must be able to fetch that revision. A local workspace can instead
-include the stats directory as a member.
+Install the first tested revision from the directory of a consuming package.
+
+```sh
+blood pkg add github:orloworks/blood-stats@e193bd5add3c348d6d51c0eab8211d5b54ab5cc7 --path=stats --name=stats
+```
+
+This example uses the package namespace `demo`. Change it to your own
+namespace before running `blood test`.
 
 ```blood
 namespace demo
