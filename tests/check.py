@@ -43,6 +43,7 @@ def main(root):
             original = a.copy()
             y = rng.normal(size=n)
             check("variance", [a], np.var(a, ddof=1))
+            check("variance_two_pass", [a], np.var(a, ddof=1))
             check(
                 "describe",
                 [a],
@@ -58,6 +59,7 @@ def main(root):
             if np.ptp(a) > 0:
                 check("pair", [a, y], [np.cov(a, y)[0, 1], np.corrcoef(a, y)[0, 1]])
             check("tails", [a], np.quantile(a, [0.05, 0.95]))
+            check("tails_sort", [a], np.quantile(a, [0.05, 0.95]))
             for p in (0, 0.01, 0.05, 0.25, 0.5, 0.77, 0.95, 0.999, 1):
                 check("quantile", [a, p], np.quantile(a, p))
             for w in sorted({2, n, min(7, n), min(30, n)}):

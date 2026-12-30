@@ -1,0 +1,84 @@
+namespace stats
+
+/// Row-major features. Mode 0 centers and divides, mode 1 multiplies and
+/// shifts, mode 2 thresholds. Offset and scale contain one entry per column.
+pub fn affine(x: [f64], offset: [f64], scale: [f64], mode: u32, mut out: [f64]) -> i32 {
+    let width = offset.len()
+    if width == 0 || scale.len() != width || x.len() % width != 0 || out.len() != x.len() { return -1 }
+    if mode > 2 { return -3 }
+    for j in 0..width {
+        if !std.f64.is_finite(offset[j]) || !std.f64.is_finite(scale[j]) || (mode == 0 && scale[j] == 0.0) { return -2 }
+    }
+    for i in 0..(x.len()/width) {
+        for j in 0..width {
+            let k = i*width+j
+            let v = x[k]
+            if !std.f64.is_finite(v) { return -2 }
+            out[k] = if mode == 0 { (v-offset[j])/scale[j] }
+                     else if mode == 1 { v*scale[j]+offset[j] }
+                     else if v > offset[j] { 1.0 } else { 0.0 }
+        }
+    }
+    1
+}
+
+/// Normalize each row by its L1, L2 or maximum absolute norm.
+pub fn normalize(x: [f64], width: u64, norm: u32, mut out: [f64]) -> i32 {
+    if width == 0 || x.len() % width != 0 || x.len() != out.len() { return -1 }
+    if norm > 2 { return -3 }
+    for i in 0..(x.len()/width) {
+        let base = i*width
+        let scale = 0.0
+        for j in 0..width {
+            let v = std.f64.abs(x[base+j])
+            if !std.f64.is_finite(v) { return -2 }
+            if norm == 0 { scale += v }
+            else if norm == 1 { scale += v*v }
+            else if v > scale { scale = v }
+        }
+        if norm == 1 { scale = std.f64.sqrt(scale) }
+        if scale < 2.220446049250313e-15 { scale = 1.0 }
+        for j in 0..width { out[base+j] = x[base+j]/scale }
+    }
+    1
+}
+
+/// Rows of coefficients correspond to outputs. Result shape is (rows, outputs).
+pub fn linear(x: [f64], weights: [f64], bias: [f64], mut out: [f64]) -> i32 {
+    let targets = bias.len()
+    if targets == 0 || weights.len() % targets != 0 { return -1 }
+    let width = weights.len()/targets
+    if width == 0 || x.len()%width != 0 || out.len()%targets != 0 || out.len()/targets != x.len()/width { return -1 }
+    for i in 0..(x.len()/width) {
+        for t in 0..targets {
+            let dot = 0.0
+            for j in 0..width { dot += x[i*width+j]*weights[t*width+j] }
+            out[i*targets+t] = dot + bias[t]
+            if !std.f64.is_finite(out[i*targets+t]) { return -2 }
+        }
+    }
+    1
+}
+
+/// MAE, MSE, RMSE and finite R² for a single unweighted output.
+pub fn regression(actual: [f64], predicted: [f64], mut out: [f64]) -> i32 {
+    let n = actual.len()
+    if n < 2 || n != predicted.len() || out.len() != 4 { return -1 }
+    let mean = total(actual) / n.to_f64()
+    let absolute = 0.0
+    let squared = 0.0
+    let spread = 0.0
+    for i in 0..n {
+        let d = actual[i]-predicted[i]
+        let v = actual[i]-mean
+        squared += d*d
+        absolute += std.f64.abs(d)
+        spread += v*v
+    }
+    if !std.f64.is_finite(squared) || !std.f64.is_finite(spread) { return -2 }
+    out[0] = absolute/n.to_f64()
+    out[1] = squared/n.to_f64()
+    out[2] = std.f64.sqrt(out[1])
+    out[3] = if squared == 0.0 { 1.0 } else if spread == 0.0 { 0.0 } else { 1.0-squared/spread }
+    1
+}

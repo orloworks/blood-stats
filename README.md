@@ -124,3 +124,70 @@ compares a pinned version of this library with independent references. It can
 also test an uncommitted checkout. Include an input that reproduces the issue
 and the compiler version with numerical bug reports. See [NOTICE](NOTICE)
 for source acknowledgments.
+
+## Bridge coverage and optional scikit-learn support
+
+The build stages a checksum-pinned [Blood Bridge](https://github.com/orloworks/blood-bridge/commit/f80f3f7dc7fe0a953e502faee6e9f314567ab8c9)
+runtime in `bindings/_blood_bridge`. The first build downloads the archive.
+Later builds reuse it. Set `BLOOD_BRIDGE_SRC` to a local checkout to build
+offline. Native callers need the generated header alongside the library.
+The existing Stats entry points include both variance and tail algorithms.
+The learning entry points are `Learning` in Python and `createLearning` in JS.
+The inventory test checks all 14 numerical exports against the C header.
+
+Run the following commands from this checkout after the normal build.
+Only the Python integration and its tests require scikit-learn.
+
+```sh
+.venv/bin/python -m pip install -r requirements-ml.txt
+.venv/bin/python tests/learning.py
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 .venv/bin/python scripts/bench_learning.py
+```
+
+```python
+import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import Ridge
+from blood_sklearn import config_context
+from blood_sklearn.preprocessing import StandardScaler
+
+X = np.array([[1., 3.], [2., 7.], [4., 2.]])
+model = make_pipeline(StandardScaler(), Ridge()).fit(X, [1., 2., 3.])
+with config_context(mode="audit"):
+    print(model.predict(X))
+```
+
+These imports are selective. Existing sklearn imports and class definitions
+stay unchanged. Scikit-learn 1.8.0 owns fitting, incremental training,
+parameter validation, cloning and pipeline orchestration. The optional
+Python namespace uses Blood for the following operations.
+
+| Module | Classes or functions | Blood work |
+| --- | --- | --- |
+| `blood_sklearn.preprocessing` | StandardScaler, MinMaxScaler, MaxAbsScaler, RobustScaler | Transform and inverse transform |
+| `blood_sklearn.preprocessing` | Normalizer, Binarizer | Row norms and thresholding |
+| `blood_sklearn.linear_model` | LinearRegression, Ridge, Lasso, ElasticNet | Dense prediction, including multiple targets |
+| `blood_sklearn.linear_model` | LogisticRegression | Binary and multiclass decision scores used by predict and predict_proba |
+| `blood_sklearn.metrics` | mean_absolute_error, mean_squared_error, root_mean_squared_error, r2_score | Unweighted, single-output scores for at least two observations |
+
+Use finite C-contiguous NumPy float64 arrays. The default `hybrid` mode sends
+unsupported inputs such as sparse matrices, float32, named columns, weights
+on metrics and in-place transforms to sklearn. `strict` refuses unsupported
+calls. `audit` requires a Blood result and compares it with sklearn.
+`sklearn` selects the reference implementation. Use `BLOOD_STATS_LIBRARY`
+to select another compiled library with its matching header. A missing
+build, ABI error, kernel failure or audit mismatch surfaces as an error.
+
+For Wasm the learning API takes row-major vectors. `affine(x, offset, scale, mode)`
+uses one offset and scale per feature. Modes 0, 1 and 2 center then divide,
+multiply then shift, and compare against the offset. `normalize(x, width, norm)`
+accepts 0, 1 or 2 for L1, L2 or maximum norm. For `linear(x, weights, bias, layout)`
+the weights have one row per output and the bias has one element per output.
+Pass `{capacity: n, length: n}` for n equal to rows times outputs and check
+status 1 before reading values. `regression(actual, predicted)` returns
+`mae`, `mse`, `rmse` and `r2`. The Wasm API only supplies kernels.
+
+The benchmark compares fitted estimators with identical inputs, checks
+outputs and writes 15 paired samples per case to `build/learning-timings.json`.
+Training is excluded. Benchmark your workload before selecting imports.
+A BLAS-backed sklearn prediction can be faster than the Blood loop.

@@ -42,3 +42,16 @@ test "normal quantile center, signs and tails" {
     assert std.f64.abs(a[2]-1.959963984540054) < 1e-13
     assert normal_ppf([0.05,1.0,0.0],mut a) == -3
 }
+
+test "learning kernels validate shape and use row-major outputs" {
+    let a: [f64; 4] = [0.0; 4]
+    let x: [f64; 4] = [3.0,4.0,0.0,0.0]
+    assert affine(x,[1.0,2.0],[2.0,1.0],0,mut a) == 1 && a[0] == 1.0 && a[1] == 2.0
+    assert affine(x,[0.0],[0.0],0,mut a) == -2
+    assert normalize(x,2,1,mut a) == 1 && a[0] == 0.6 && a[1] == 0.8 && a[2] == 0.0
+    assert normalize(x,0,1,mut a) == -1
+    assert linear(x,[2.0,1.0,0.0,1.0],[1.0,2.0],mut a) == 1 && a[0] == 11.0 && a[3] == 2.0
+    assert linear(x,[1.0,2.0],[0.0],mut a) == -1
+    assert regression(x,x,mut a) == 1 && a[3] == 1.0
+    assert regression([3.0,3.0],[2.0,3.0],mut a) == 1 && a[0] == 0.5 && a[3] == 0.0
+}

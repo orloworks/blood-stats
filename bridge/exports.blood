@@ -34,3 +34,23 @@ pub fn normal_ppf(p: [f64], mut out: [f64]) -> i32 { stats.normal_ppf(p,mut out)
 pub fn rolling(x: [f64], width: u32, mut out: [f64]) -> i32 {
     stats.rolling(x,width.to_u64(),mut out)
 }
+
+@export("bs_affine")
+pub fn affine(x: [f64], offset: [f64], scale: [f64], mode: u32, mut out: [f64]) -> i32 {
+    stats.affine(x,offset,scale,mode,mut out)
+}
+
+@export("bs_normalize")
+pub fn normalize(x: [f64], width: u32, norm: u32, mut out: [f64]) -> i32 {
+    stats.normalize(x,width.to_u64(),norm,mut out)
+}
+
+@export("bs_linear")
+pub fn linear(x: [f64], weights: [f64], bias: [f64], mut out: [f64]) -> i32 {
+    stats.linear(x,weights,bias,mut out)
+}
+
+@export("bs_regression")
+pub fn regression(actual: [f64], predicted: [f64], mut out: [f64]) -> i32 {
+    stats.regression(actual,predicted,mut out)
+}
