@@ -46,8 +46,12 @@ priv fn rank(mut a: [f64], first: u64, k: u64) -> f64 {
 
 priv fn interpolate(a: f64, b: f64, position: f64) -> f64 {
     let f = position - std.f64.floor(position)
-    if a < 0.0 && b > 0.0 { return a * (1.0-f) + b*f }
-    a + f * (b-a)
+    // NumPy's linear quantile interpolates from the nearer endpoint.
+    // Opposite extremes can overflow the difference even for finite inputs.
+    let width = b-a
+    if !std.f64.is_finite(width) { return a * (1.0-f) + b*f }
+    if f >= 0.5 { return b - (1.0-f)*width }
+    a + f*width
 }
 
 // Caller supplies exactly n disjoint doubles of scratch. On success the
@@ -151,4 +155,12 @@ pub fn quantile(x: [f64], p: f64, mut work: [f64]) -> i32 {
     }
     work[0] = result
     1
+}
+
+test "quantile interpolation rounds from the nearer endpoint" {
+    let work: [f64;2] = [0.0,0.0]
+    assert quantile([-0.9,0.8],0.75,mut work) == 1
+    assert work[0] == 0.375
+    assert quantile([-1e308,1e308],0.5,mut work) == 1
+    assert work[0] == 0.0
 }

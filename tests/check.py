@@ -58,10 +58,10 @@ def main(root):
             )
             if np.ptp(a) > 0:
                 check("pair", [a, y], [np.cov(a, y)[0, 1], np.corrcoef(a, y)[0, 1]])
-            check("tails", [a], np.quantile(a, [0.05, 0.95]))
-            check("tails_sort", [a], np.quantile(a, [0.05, 0.95]))
+            check("tails", [a], np.quantile(a, [0.05, 0.95]), 0, 0)
+            check("tails_sort", [a], np.quantile(a, [0.05, 0.95]), 0, 0)
             for p in (0, 0.01, 0.05, 0.25, 0.5, 0.77, 0.95, 0.999, 1):
-                check("quantile", [a, p], np.quantile(a, p))
+                check("quantile", [a, p], np.quantile(a, p), 0, 0)
             for w in sorted({2, n, min(7, n), min(30, n)}):
                 view = np.lib.stride_tricks.sliding_window_view(a, w)
                 check(
@@ -70,6 +70,11 @@ def main(root):
                     np.column_stack([view.mean(axis=1), view.var(axis=1, ddof=1)]),
                 )
             np.testing.assert_array_equal(original, a)
+    for n in (1, 2, 3, 4, 7, 8, 16, 31, 64, 128, 255, 256):
+        x = np.random.default_rng([8127, n]).normal(size=n)
+        for q in (0, .01, .05, .1, .25, .4, .5, .6, .75, .9, .95, .99, 1):
+            check("quantile", [x, q], np.quantile(x, q), 0, 0)
+    check("quantile", [[-1e308, 1e308], 0.5], 0.0, 0, 0)
     for x in (np.array([1e16, 1, -1e16]), np.full(1000, 0.01)):
         assert s.describe(x)["sum"] == math.fsum(x)
     a = 1e12 + rng.normal(0, 0.01, 300)
