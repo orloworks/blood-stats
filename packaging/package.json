@@ -1,0 +1,11 @@
+{
+  "name": "@orloworks/blood-stats",
+  "version": "0.1.0-alpha.1",
+  "type": "module",
+  "license": "MIT",
+  "description": "Blood Stats numerical kernels with typed WebAssembly bindings",
+  "exports": {
+    ".": { "types": "./stats.d.mts", "import": "./stats.mjs" },
+    "./wasm": "./stats.wasm"
+  }
+}

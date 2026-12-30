@@ -5,6 +5,7 @@ from sklearn import get_config, preprocessing as sk
 from sklearn.utils.validation import check_is_fitted, validate_data
 
 from ._backend import Unsupported, dense, run
+from ._namespace import expose as _expose
 
 
 def _transform(model, X, copy, inverse, reference):
@@ -100,3 +101,6 @@ class MaxAbsScaler(_Scaler, sk.MaxAbsScaler):
 
 class RobustScaler(_Scaler, sk.RobustScaler):
     pass
+
+
+_expose(globals())

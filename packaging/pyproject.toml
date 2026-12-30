@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools==80.9.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blood-sklearn"
+version = "0.1.0a1"
+description = "Scikit-learn 1.8.0 with optional native Blood Stats kernels"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.24.1", "scikit-learn==1.8.0"]
+license = "MIT"
+license-files = ["LICENSE", "NOTICE", "licenses/*.txt", "blood_sklearn/_blood_bridge/LICENSE"]
+
+[tool.setuptools]
+packages = ["blood_sklearn", "blood_sklearn._blood_bridge"]
+
+[tool.setuptools.package-data]
+blood_sklearn = ["api.json", "stats.h", "stats.so", "stats.dylib", "version.txt"]

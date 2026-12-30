@@ -27,6 +27,7 @@ jobs:
             sudo apt-get install -y clang-19 lld-19
           fi
           echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
+          npm install --global typescript@5.9.3
           python -m pip install -r requirements.txt -r requirements-ml.txt array-api-strict==2.6.1
       - name: Compile and exercise both bindings
         env:
@@ -37,3 +38,11 @@ jobs:
           scripts/build.sh
           python tests/check.py
           SCIPY_ARRAY_API=1 python tests/learning.py
+          python tests/sklearn_api.py
+      - name: Install and exercise the wheel and typed Wasm package
+        run: scripts/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood-stats-${{ matrix.blood }}-linux-x86_64
+          path: build/packages/
+          if-no-files-found: error

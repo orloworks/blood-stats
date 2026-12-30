@@ -125,42 +125,42 @@ also test an uncommitted checkout. Include an input that reproduces the issue
 and the compiler version with numerical bug reports. See [NOTICE](NOTICE)
 for source acknowledgments.
 
-## Bridge coverage and optional scikit-learn support
+## Scikit-learn 1.8.0 compatibility
 
-The build stages a checksum-pinned [Blood Bridge](https://github.com/orloworks/blood-bridge/commit/f80f3f7dc7fe0a953e502faee6e9f314567ab8c9)
-runtime in `bindings/_blood_bridge`. The first build downloads the archive.
-Later builds reuse it. Set `BLOOD_BRIDGE_SRC` to a local checkout to build
-offline. Native callers need the generated header alongside the library.
-The existing Stats entry points include both variance and tail algorithms.
-The learning entry points are `Learning` in Python and `createLearning` in JS.
-The inventory test checks all 14 numerical exports against the C header.
-
-Run the following commands from this checkout after the normal build.
-Only the Python integration and its tests require scikit-learn.
-
-```sh
-.venv/bin/python -m pip install -r requirements-ml.txt
-.venv/bin/python tests/learning.py
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 .venv/bin/python scripts/bench_learning.py
-```
+Use `blood_sklearn` in place of `sklearn` in Python imports. Both namespaces
+can coexist. The [inventory](blood_sklearn/api.json) covers 573 entries from
+the [1.8 API reference](https://scikit-learn.org/1.8/api/index.html) and
+96 additional public exports, including modules. The tests resolve all 669
+paths and check callable signatures where available. They construct, clone and
+pickle 208 stable estimators and three experimental ones. Follow the upstream
+opt-in imports for IterativeImputer and the two halving search estimators.
 
 ```python
 import numpy as np
-from sklearn.pipeline import make_pipeline
-from sklearn.linear_model import Ridge
-from blood_sklearn import config_context
+import blood_sklearn as bs
+from blood_sklearn.pipeline import make_pipeline
+from blood_sklearn.linear_model import Ridge
 from blood_sklearn.preprocessing import StandardScaler
+from blood_sklearn.metrics import accuracy_score
 
 X = np.array([[1., 3.], [2., 7.], [4., 2.]])
 model = make_pipeline(StandardScaler(), Ridge()).fit(X, [1., 2., 3.])
-with config_context(mode="audit"):
+with bs.config_context(mode="audit"):
     print(model.predict(X))
+print(bs.coverage()["linear_model.Ridge"])  # linear
+print(bs.coverage()["metrics.accuracy_score"])  # sklearn
+with bs.config_context(on_fallback=print):
+    accuracy_score([1, 0], [1, 1])  # reports metrics.accuracy_score
 ```
 
-These imports are selective. Existing sklearn imports and class definitions
-stay unchanged. Scikit-learn 1.8.0 owns fitting, incremental training,
-parameter validation, cloning and pipeline orchestration. The optional
-Python namespace uses Blood for the following operations.
+### Which calls use Blood?
+
+`coverage()` maps each public path to its eligible kernel or `"sklearn"`.
+Eleven classes and four metric functions use four Blood kernels. Fitting,
+incremental training, parameter validation, cloning, model selection, data
+loading and pipeline orchestration remain in scikit-learn. The other 654
+paths delegate to scikit-learn, including APIs for which there is no numerical
+kernel. Standalone Wasm exposes the kernels only.
 
 | Module | Classes or functions | Blood work |
 | --- | --- | --- |
@@ -172,11 +172,67 @@ Python namespace uses Blood for the following operations.
 
 Use finite C-contiguous NumPy float64 arrays. The default `hybrid` mode sends
 unsupported inputs such as sparse matrices, float32, named columns, weights
-on metrics and in-place transforms to sklearn. `strict` refuses unsupported
-calls. `audit` requires a Blood result and compares it with sklearn.
-`sklearn` selects the reference implementation. Use `BLOOD_STATS_LIBRARY`
-to select another compiled library with its matching header. A missing
-build, ABI error, kernel failure or audit mismatch surfaces as an error.
+on metrics and in-place transforms to sklearn. Set `on_fallback` to a callback
+to observe these decisions and calls to delegated estimator methods and
+numerical functions. Nested methods can produce several events. `strict`
+raises `Unsupported` for guarded calls that need sklearn. `audit` also requires a
+Blood result and compares it with sklearn. `sklearn` selects the reference
+implementation. A missing build, ABI error, kernel failure or audit mismatch
+surfaces as an error.
+
+These controls apply to numerical calls made through this namespace in the
+current execution context. They leave the host operations listed above,
+base classes, inspection of estimator metadata, displays and ordinary sklearn
+imports alone. Use `coverage()` for the complete inventory. Worker processes
+need their own configuration.
+
+### Build, test and install
+
+Run from this checkout after the normal build. The Python integration needs
+scikit-learn. Packaging also needs npm and TypeScript 5.9 (`tsc` on PATH).
+
+```sh
+source .venv/bin/activate
+python -m pip install -r requirements-ml.txt
+python tests/learning.py
+python tests/sklearn_api.py
+scripts/package.sh
+```
+
+The package check installs both archives into a temporary directory,
+repeats the Python API tests, type-checks the JS bindings, then exercises
+all 14 exports through direct native calls, Python, direct Wasm and JS.
+CI retains the verified packages for each compiler. Use the wheel on the
+platform where it was built. The Wasm package works independently of Python.
+
+```sh
+python -m pip install build/packages/blood_sklearn-*.whl
+npm install ./build/packages/orloworks-blood-stats-*.tgz
+```
+
+The wheel includes the library, matching C header and Python Blood Bridge
+bindings. From outside the checkout, import `Stats`, `Learning` and
+`library_path` from `blood_sklearn.kernels` and use `Stats(library_path())`
+or `Learning(library_path())`. Set `BLOOD_STATS_LIBRARY` to use another
+trusted build with its matching header. The npm package exports `createStats`
+and `createLearning` from `@orloworks/blood-stats`. Load the Wasm bytes from
+`@orloworks/blood-stats/wasm` and pass a compiled `WebAssembly.Module` to either
+factory.
+
+To compare the inventory with the official documentation and pinned sklearn
+wheel, run `python scripts/sklearn_inventory.py --check`. Add `--html PATH`
+to use a saved API index offline. Run without `--check` to regenerate the
+inventory when reviewing an upstream change.
+
+### Connectors and numerical tests
+
+The build stages a checksum-pinned [Blood Bridge](https://github.com/orloworks/blood-bridge/commit/f80f3f7dc7fe0a953e502faee6e9f314567ab8c9)
+runtime in `bindings/_blood_bridge`. The first build downloads the archive.
+Later builds reuse it. Set `BLOOD_BRIDGE_SRC` to a local checkout to build
+offline. Native callers need the generated header alongside the library.
+The Stats entry points include both variance and tail algorithms.
+The learning entry points are `Learning` in Python and `createLearning` in JS.
+The inventory test checks all 14 numerical exports against the C header.
 
 For Wasm the learning API takes row-major vectors. `affine(x, offset, scale, mode)`
 uses one offset and scale per feature. Modes 0, 1 and 2 center then divide,
@@ -191,6 +247,12 @@ The tests run scikit-learn's estimator checks for all 11 classes. For Ridge
 they select the iterative `lsqr` solver only for the iteration-count check,
 which requires an integer. Default dense Ridge returns `n_iter_ = None` in both
 implementations. The prediction and pipeline tests cover that default.
+
+Run the benchmark with the same reference environment.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 python scripts/bench_learning.py
+```
 
 The benchmark compares fitted estimators with identical inputs, checks
 outputs and writes 15 paired samples per case to `build/learning-timings.json`.

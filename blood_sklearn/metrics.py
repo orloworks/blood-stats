@@ -3,6 +3,7 @@
 from sklearn import metrics as sk
 
 from ._backend import Unsupported, dense, run
+from ._namespace import expose as _expose
 
 
 def _score(function, key, actual, predicted, sample_weight, multioutput, **options):
@@ -75,3 +76,10 @@ def r2_score(
         multioutput,
         force_finite=force_finite,
     )
+
+
+# Permit the upstream metrics.pairwise and metrics.cluster submodules.
+__path__ = []
+
+
+_expose(globals())

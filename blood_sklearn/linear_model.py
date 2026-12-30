@@ -5,6 +5,7 @@ from sklearn import linear_model as sk
 from sklearn.utils.validation import check_is_fitted, validate_data
 
 from ._backend import Unsupported, dense, run
+from ._namespace import expose as _expose
 
 
 def _scores(model, X, reference, *, classifier=False):
@@ -57,3 +58,6 @@ class ElasticNet(_Regression, sk.ElasticNet):
 class LogisticRegression(sk.LogisticRegression):
     def decision_function(self, X):
         return _scores(self, X, super().decision_function, classifier=True)
+
+
+_expose(globals())
