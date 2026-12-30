@@ -187,6 +187,11 @@ Pass `{capacity: n, length: n}` for n equal to rows times outputs and check
 status 1 before reading values. `regression(actual, predicted)` returns
 `mae`, `mse`, `rmse` and `r2`. The Wasm API only supplies kernels.
 
+The tests run scikit-learn's estimator checks for all 11 classes. For Ridge
+they use the iterative `lsqr` solver because the generic iteration-count check
+requires an integer. Default dense Ridge returns `n_iter_ = None` in both
+implementations. The prediction and pipeline tests cover that default.
+
 The benchmark compares fitted estimators with identical inputs, checks
 outputs and writes 15 paired samples per case to `build/learning-timings.json`.
 Training is excluded. Benchmark your workload before selecting imports.

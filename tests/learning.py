@@ -17,6 +17,7 @@ from sklearn.base import clone
 from sklearn.exceptions import NotFittedError
 from sklearn.model_selection import GridSearchCV
 from sklearn.pipeline import make_pipeline
+from sklearn.utils.estimator_checks import check_estimator
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bindings.blood_stats import Stats, Learning  # noqa: E402
@@ -101,6 +102,34 @@ class Compatibility(unittest.TestCase):
                 np.testing.assert_equal(classifier.predict(X), oracle.predict(X))
                 np.testing.assert_allclose(
                     classifier.predict_proba(X), oracle.predict_proba(X)
+                )
+
+    def test_estimator_protocol(self):
+        # The generic n_iter_ check expects an iterative solver. Both upstream
+        # and adapted Ridge return None with the default dense direct solver.
+        self.assertEqual(lm.Ridge().fit(X, y).n_iter_, sl.Ridge().fit(X, y).n_iter_)
+        for estimator in (
+            pp.StandardScaler(),
+            pp.MinMaxScaler(),
+            pp.RobustScaler(),
+            pp.MaxAbsScaler(),
+            pp.Normalizer(),
+            pp.Binarizer(),
+            lm.LinearRegression(),
+            lm.Ridge(solver="lsqr"),
+            lm.Lasso(),
+            lm.ElasticNet(),
+            lm.LogisticRegression(),
+        ):
+            with self.subTest(estimator=type(estimator).__name__):
+                results = check_estimator(estimator, on_skip=None)
+                passed = sum(row["status"] == "passed" for row in results)
+                print(
+                    type(estimator).__name__,
+                    passed,
+                    "estimator checks passed,",
+                    len(results) - passed,
+                    "skipped",
                 )
 
     def test_pipeline(self):
