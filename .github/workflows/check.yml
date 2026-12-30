@@ -27,7 +27,7 @@ jobs:
             sudo apt-get install -y clang-19 lld-19
           fi
           echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
-          python -m pip install -r requirements.txt -r requirements-ml.txt
+          python -m pip install -r requirements.txt -r requirements-ml.txt array-api-strict==2.6.1
       - name: Compile and exercise both bindings
         env:
           VERSION: ${{ matrix.blood }}
@@ -36,4 +36,4 @@ jobs:
           export BLOOD
           scripts/build.sh
           python tests/check.py
-          python tests/learning.py
+          SCIPY_ARRAY_API=1 python tests/learning.py

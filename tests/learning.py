@@ -17,7 +17,7 @@ from sklearn.base import clone
 from sklearn.exceptions import NotFittedError
 from sklearn.model_selection import GridSearchCV
 from sklearn.pipeline import make_pipeline
-from sklearn.utils.estimator_checks import check_estimator
+from sklearn.utils.estimator_checks import estimator_checks_generator
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bindings.blood_stats import Stats, Learning  # noqa: E402
@@ -116,21 +116,33 @@ class Compatibility(unittest.TestCase):
             pp.Normalizer(),
             pp.Binarizer(),
             lm.LinearRegression(),
-            lm.Ridge(solver="lsqr"),
+            lm.Ridge(),
             lm.Lasso(),
             lm.ElasticNet(),
-            lm.LogisticRegression(),
+            lm.LogisticRegression(max_iter=500),
         ):
-            with self.subTest(estimator=type(estimator).__name__):
-                results = check_estimator(estimator, on_skip=None)
-                passed = sum(row["status"] == "passed" for row in results)
-                print(
-                    type(estimator).__name__,
-                    passed,
-                    "estimator checks passed,",
-                    len(results) - passed,
-                    "skipped",
-                )
+            passed = skipped = 0
+            for instance, check in estimator_checks_generator(estimator):
+                name = getattr(check, "func", check).__name__
+                with self.subTest(estimator=type(estimator).__name__, check=name):
+                    if (
+                        isinstance(instance, lm.Ridge)
+                        and name == "check_non_transformer_estimators_n_iter"
+                    ):
+                        instance = clone(instance).set_params(solver="lsqr")
+                    try:
+                        check(instance)
+                    except unittest.SkipTest:
+                        skipped += 1
+                        continue
+                    passed += 1
+            print(
+                type(estimator).__name__,
+                passed,
+                "estimator checks passed,",
+                skipped,
+                "skipped",
+            )
 
     def test_pipeline(self):
         with config_context(mode="strict"):
