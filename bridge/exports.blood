@@ -3,53 +3,67 @@ namespace bridge
 @export("bs_abi_version")
 pub fn abi_version() -> i32 { 1 }
 
+/// @bridge {"interface": "Stats", "result": "nonnegative"}
 @export("variance_two_pass")
 pub fn variance_two_pass(x: [f64]) -> f64 { stats.variance_two_pass(x) }
 
+/// @bridge {"interface": "Stats", "name": "variance", "result": "nonnegative"}
 @export("variance_fast")
 pub fn variance_fast(x: [f64]) -> f64 { stats.variance_fast(x) }
 
+/// @bridge {"interface": "Stats", "name": "tails", "result": 2, "scratch": true}
 @export("tails_select")
 pub fn tails_select(x: [f64], mut out: [f64]) -> i32 { stats.tails_select(x,mut out) }
 
+/// @bridge {"interface": "Stats", "result": 2, "scratch": true}
 @export("tails_sort")
 pub fn tails_sort(x: [f64], mut out: [f64]) -> i32 { stats.tails_sort(x,mut out) }
 
+/// @bridge {"interface": "Stats", "result": ["sum", "mean", "min", "max", "variance", "std"]}
 @export("bs_describe")
 pub fn describe(x: [f64], mut out: [f64]) -> i32 { stats.describe(x,mut out) }
 
+/// @bridge {"interface": "Stats", "result": 2}
 @export("bs_pair")
 pub fn pair(x: [f64], y: [f64], mut out: [f64]) -> i32 { stats.pair(x,y,mut out) }
 
+/// @bridge {"interface": "Stats", "result": "scalar", "scratch": true}
 @export("bs_quantile")
 pub fn quantile(x: [f64], p: f64, mut out: [f64]) -> i32 { stats.quantile(x,p,mut out) }
 
+/// @bridge {"interface": "Stats"}
 @export("bs_normal_cdf")
 pub fn normal_cdf(z: f64) -> f64 { stats.normal_cdf(z) }
 
+/// @bridge {"interface": "Stats", "result": "length"}
 @export("bs_normal_ppf")
 pub fn normal_ppf(p: [f64], mut out: [f64]) -> i32 { stats.normal_ppf(p,mut out) }
 
+/// @bridge {"interface": "Stats", "result": "windows"}
 @export("bs_rolling")
 pub fn rolling(x: [f64], width: u32, mut out: [f64]) -> i32 {
     stats.rolling(x,width.to_u64(),mut out)
 }
 
+/// @bridge {"interface": "Learning", "result": "length"}
 @export("bs_affine")
 pub fn affine(x: [f64], offset: [f64], scale: [f64], mode: u32, mut out: [f64]) -> i32 {
     stats.affine(x,offset,scale,mode,mut out)
 }
 
+/// @bridge {"interface": "Learning", "result": "length"}
 @export("bs_normalize")
 pub fn normalize(x: [f64], width: u32, norm: u32, mut out: [f64]) -> i32 {
     stats.normalize(x,width.to_u64(),norm,mut out)
 }
 
+/// @bridge {"interface": "Learning", "rename": {"weights": "coefficients"}, "result": "buffer"}
 @export("bs_linear")
 pub fn linear(x: [f64], weights: [f64], bias: [f64], mut out: [f64]) -> i32 {
     stats.linear(x,weights,bias,mut out)
 }
 
+/// @bridge {"interface": "Learning", "result": ["mae", "mse", "rmse", "r2"]}
 @export("bs_regression")
 pub fn regression(actual: [f64], predicted: [f64], mut out: [f64]) -> i32 {
     stats.regression(actual,predicted,mut out)

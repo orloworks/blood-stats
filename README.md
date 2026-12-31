@@ -226,10 +226,14 @@ inventory when reviewing an upstream change.
 
 ### Connectors and numerical tests
 
-The build stages a checksum-pinned [Blood Bridge](https://github.com/orloworks/blood-bridge/commit/f80f3f7dc7fe0a953e502faee6e9f314567ab8c9)
-runtime in `bindings/_blood_bridge`. The first build downloads the archive.
-Later builds reuse it. Set `BLOOD_BRIDGE_SRC` to a local checkout to build
-offline. Native callers need the generated header alongside the library.
+The build verifies the pinned [Blood Bridge](https://github.com/orloworks/blood-bridge)
+generator in `vendor/` and discovers both interfaces in
+[`bridge/exports.blood`](bridge/exports.blood). Each `/// @bridge` comment
+names the interface and any output layout or host aliases. Both interfaces
+share the ABI version probe. The build checks native and Wasm headers before
+generating Python and typed JS bindings in `bindings/_blood_bridge`.
+Set `BLOOD_BRIDGE_SRC` to test a local checkout with discovery support.
+Native callers need the generated header alongside the library.
 The Stats entry points include both variance and tail algorithms.
 The learning entry points are `Learning` in Python and `createLearning` in JS.
 The inventory test checks all 14 numerical exports against the C header.
